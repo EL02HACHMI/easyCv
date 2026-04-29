@@ -1,34 +1,131 @@
-.App-logo {
-    height: 40vmin;
-    pointer-events: none;
+.App {
+  min-height: 100vh;
+  background: #ffffff;
 }
 
-@media (prefers-reduced-motion: no-preference) {
-    .App-logo {
-        animation: App-logo-spin infinite 20s linear;
-    }
+/* Smooth transitions for interactive elements */
+button, a, input, textarea, select {
+  transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, opacity 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
 }
 
-.App-header {
-    background-color: #0f0f10;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    font-size: calc(10px + 2vmin);
-    color: white;
+/* Custom font setup */
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  color: #0f172a;
 }
 
-.App-link {
-    color: #61dafb;
+.font-display {
+  font-family: 'Poppins', 'Inter', sans-serif;
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
-@keyframes App-logo-spin {
-    from {
-        transform: rotate(0deg);
-    }
-    to {
-        transform: rotate(360deg);
-    }
+/* Brand color: easyCV blue */
+.brand-blue {
+  background-color: #2680EB;
+}
+.brand-blue:hover {
+  background-color: #1F6FCC;
+}
+.text-brand-blue {
+  color: #2680EB;
+}
+.border-brand-blue {
+  border-color: #2680EB;
+}
+
+/* CV preview shadow */
+.cv-shadow {
+  box-shadow: 0 10px 40px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
+}
+
+/* Hide scrollbar for carousels */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+/* Slow rotating watermark for builder right side */
+.cv-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  font-size: 12rem;
+  font-weight: 800;
+  color: rgba(15, 23, 42, 0.04);
+  white-space: nowrap;
+  transform: rotate(-90deg);
+  letter-spacing: 0.02em;
+}
+
+/* Premium glow */
+.premium-badge {
+  background: linear-gradient(135deg, #FFD700 0%, #FFA500 100%);
+  color: #4a3700;
+  font-weight: 600;
+}
+
+/* Active tab underline */
+.tab-active {
+  position: relative;
+}
+.tab-active::after {
+  content: '';
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background-color: #2680EB;
+}
+
+/* Subtle entrance for cards */
+@keyframes fadeUp {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+.fade-up { animation: fadeUp 0.4s ease-out both; }
+
+/* CV preview a4 paper */
+.cv-paper {
+  background: white;
+  width: 100%;
+  aspect-ratio: 1 / 1.414;
+  overflow: hidden;
+  position: relative;
+}
+
+/* Print specific */
+@media print {
+  .no-print { display: none !important; }
+  .cv-paper { box-shadow: none !important; }
+}
+
+/* Hover lift */
+.hover-lift {
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+.hover-lift:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 14px 40px rgba(15, 23, 42, 0.12);
+}
+
+/* Modal backdrop blur */
+.backdrop-blur-soft {
+  backdrop-filter: blur(6px);
+  background-color: rgba(15, 23, 42, 0.45);
+}
+
+/* Gradient header text */
+.text-gradient {
+  background: linear-gradient(135deg, #2680EB 0%, #1659B1 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
