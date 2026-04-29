@@ -1,23 +1,43 @@
 from typing import List, Optional
-from pydantic import BaseModel, Field, EmailStr
+from pydantic import BaseModel, Field, field_validator
 from datetime import datetime
 import uuid
+import re
 
 
 def _id():
     return str(uuid.uuid4())
 
 
+_EMAIL_RE = re.compile(r'^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$')
+
+
+def _validate_email(v: str) -> str:
+    if not isinstance(v, str) or not _EMAIL_RE.match(v.strip()):
+        raise ValueError("Email invalide")
+    return v.strip().lower()
+
+
 # Auth models
 class RegisterReq(BaseModel):
     name: str
-    email: EmailStr
+    email: str
     password: str
+
+    @field_validator('email')
+    @classmethod
+    def _email(cls, v):
+        return _validate_email(v)
 
 
 class LoginReq(BaseModel):
-    email: EmailStr
+    email: str
     password: str
+
+    @field_validator('email')
+    @classmethod
+    def _email(cls, v):
+        return _validate_email(v)
 
 
 class GoogleSessionReq(BaseModel):

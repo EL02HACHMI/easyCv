@@ -5,6 +5,7 @@ import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/use-toast';
+import { getErrorMessage } from '../lib/errors';
 
 const Login = () => {
   const [email, setEmail] = useState('');
@@ -32,7 +33,7 @@ const Login = () => {
             navigate('/dashboard');
           })
           .catch((err) => {
-            toast({ title: 'Erreur', description: err?.response?.data?.detail || 'Échec connexion Google', variant: 'destructive' });
+            toast({ title: 'Erreur', description: getErrorMessage(err, 'Échec connexion Google'), variant: 'destructive' });
           })
           .finally(() => setBusy(false));
       }
@@ -51,7 +52,7 @@ const Login = () => {
       toast({ title: 'Connecté', description: 'Bienvenue sur easyCV !' });
       navigate('/dashboard');
     } catch (err) {
-      toast({ title: 'Erreur', description: err?.response?.data?.detail || 'Connexion échouée', variant: 'destructive' });
+      toast({ title: 'Erreur', description: getErrorMessage(err, 'Connexion échouée'), variant: 'destructive' });
     } finally { setBusy(false); }
   };
 

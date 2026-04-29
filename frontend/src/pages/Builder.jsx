@@ -12,6 +12,7 @@ import { templates, sampleCV, defaultCV } from '../data/mock';
 import { apiGetCV, apiUpdateCV, apiCreateCV, apiAIProfile, apiAIExperience, apiAIATS, apiAICorrect, apiAITranslate, apiAIJobMatch, apiDownloadPDF } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/use-toast';
+import { getErrorMessage } from '../lib/errors';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
 } from '../components/ui/dropdown-menu';
@@ -102,7 +103,7 @@ const Builder = () => {
       setData((d) => ({ ...d, profile: res.text }));
       toast({ title: 'Profil généré par IA' });
     } catch (e) {
-      toast({ title: 'Erreur IA', description: e?.response?.data?.detail || 'Réessayez', variant: 'destructive' });
+      toast({ title: 'Erreur IA', description: getErrorMessage(e, 'Réessayez'), variant: 'destructive' });
     } finally { setAiBusy(false); }
   };
 

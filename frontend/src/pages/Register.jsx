@@ -6,6 +6,7 @@ import { Input } from '../components/ui/input';
 import { Checkbox } from '../components/ui/checkbox';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/use-toast';
+import { getErrorMessage } from '../lib/errors';
 
 const Register = () => {
   const [name, setName] = useState('');
@@ -46,7 +47,7 @@ const Register = () => {
       toast({ title: 'Compte créé', description: 'Bienvenue dans easyCV !' });
       navigate('/templates');
     } catch (err) {
-      toast({ title: 'Erreur', description: err?.response?.data?.detail || 'Inscription échouée', variant: 'destructive' });
+      toast({ title: 'Erreur', description: getErrorMessage(err, 'Inscription échouée'), variant: 'destructive' });
     } finally { setBusy(false); }
   };
 
