@@ -7,6 +7,7 @@ import { useAuth } from '../context/AuthContext';
 const Header = ({ variant = 'default' }) => {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, isAuthenticated, logout } = useAuth();
+  // user shape from backend: { id, name, email, provider }
   const navigate = useNavigate();
   const location = useLocation();
 

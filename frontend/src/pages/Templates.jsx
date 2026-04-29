@@ -4,7 +4,9 @@ import Header from '../components/Header';
 import Footer from '../components/Footer';
 import TemplateCard from '../components/TemplateCard';
 import { templates, defaultCV } from '../data/mock';
-import { generateCVId, saveCV } from '../lib/cvStorage';
+import { apiCreateCV } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
+import { useToast } from '../hooks/use-toast';
 
 const categories = [
   { id: 'all', label: 'Tous' },
@@ -16,12 +18,24 @@ const categories = [
 
 const Templates = () => {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
+  const { toast } = useToast();
   const [active, setActive] = useState('all');
 
-  const handleUse = (template) => {
-    const id = generateCVId();
-    saveCV({ ...defaultCV, id, templateId: template.id, title: `CV ${template.name}` });
-    navigate(`/builder/${id}`);
+  const handleUse = async (template) => {
+    if (!isAuthenticated) {
+      // Save desired template in sessionStorage to use after login
+      sessionStorage.setItem('pendingTemplate', template.id);
+      navigate('/auth/register');
+      return;
+    }
+    try {
+      const id = `builder_${Date.now()}`;
+      const cv = await apiCreateCV({ ...defaultCV, id, templateId: template.id, title: `CV ${template.name}` });
+      navigate(`/builder/${cv.id}`);
+    } catch (e) {
+      toast({ title: 'Erreur', description: 'Impossible de créer le CV', variant: 'destructive' });
+    }
   };
 
   return (

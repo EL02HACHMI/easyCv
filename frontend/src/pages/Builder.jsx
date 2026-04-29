@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
-import { Pencil, ChevronDown, Download, Sparkles, ShieldCheck, FileText, Languages, Wand2, Briefcase, Settings, X, Upload, Lightbulb, Palette, Menu, Save } from 'lucide-react';
+import { Pencil, ChevronDown, Download, Sparkles, ShieldCheck, FileText, Languages, Wand2, Briefcase, Save, Upload, Lightbulb, Palette, Loader2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { Input } from '../components/ui/input';
 import {
@@ -9,7 +9,8 @@ import {
 } from '../components/BuilderSections';
 import CVPreview from '../components/CVPreview';
 import { templates, sampleCV, defaultCV } from '../data/mock';
-import { getCV, saveCV } from '../lib/cvStorage';
+import { apiGetCV, apiUpdateCV, apiCreateCV, apiAIProfile, apiAIExperience, apiAIATS, apiAICorrect, apiAITranslate, apiAIJobMatch, apiDownloadPDF } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/use-toast';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
@@ -28,6 +29,7 @@ const tabs = [
 const Builder = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { isAuthenticated, loading: authLoading } = useAuth();
   const { toast } = useToast();
   const [data, setData] = useState(null);
   const [activeTab, setActiveTab] = useState('edit');
@@ -35,37 +37,54 @@ const Builder = () => {
   const [openSections, setOpenSections] = useState({ contact: true, profile: false, experiences: false, educations: false, skills: false, languages: false, hobbies: false, socials: false });
   const [titleEdit, setTitleEdit] = useState(false);
   const [aiBusy, setAiBusy] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState(false);
+  const [savingState, setSavingState] = useState('saved'); // 'saved' | 'saving'
+  const isFirstLoad = useRef(true);
 
   useEffect(() => {
-    const existing = getCV(id);
-    if (existing && (existing.contact?.firstName || existing.profile)) {
-      setData(existing);
-    } else if (existing) {
-      setData(existing);
-      setShowOnboard(true);
-    } else {
-      const fresh = { ...defaultCV, id };
-      saveCV(fresh);
-      setData(fresh);
-      setShowOnboard(true);
+    if (!authLoading && !isAuthenticated) { navigate('/auth/login'); return; }
+    if (isAuthenticated) {
+      apiGetCV(id)
+        .then((cv) => {
+          setData(cv);
+          if (!cv.contact?.firstName && !cv.profile) setShowOnboard(true);
+        })
+        .catch(async () => {
+          // Not found, create
+          try {
+            const cv = await apiCreateCV({ ...defaultCV, id });
+            setData(cv);
+            setShowOnboard(true);
+          } catch (e) {
+            toast({ title: 'Erreur', description: 'Impossible de charger ce CV', variant: 'destructive' });
+            navigate('/dashboard');
+          }
+        });
     }
-  }, [id]);
+  }, [id, isAuthenticated, authLoading]);
 
-  // Auto-save on data change
+  // Auto-save on data change (debounced)
   useEffect(() => {
-    if (data) {
-      const t = setTimeout(() => saveCV(data), 600);
-      return () => clearTimeout(t);
-    }
+    if (!data) return;
+    if (isFirstLoad.current) { isFirstLoad.current = false; return; }
+    setSavingState('saving');
+    const t = setTimeout(() => {
+      apiUpdateCV(data.id, data)
+        .then(() => setSavingState('saved'))
+        .catch(() => setSavingState('saved'));
+    }, 800);
+    return () => clearTimeout(t);
   }, [data]);
 
-  if (!data) return <div className="min-h-screen flex items-center justify-center">Chargement...</div>;
+  if (!data) {
+    return <div className="min-h-screen flex items-center justify-center"><Loader2 className="animate-spin text-blue-500" size={32} /></div>;
+  }
 
   const template = templates.find((t) => t.id === data.templateId) || templates[0];
 
   const toggleSection = (key) => setOpenSections((prev) => ({ ...prev, [key]: !prev[key] }));
 
-  const startFromScratch = () => { setShowOnboard(false); };
+  const startFromScratch = () => setShowOnboard(false);
   const startFromAI = () => {
     setShowOnboard(false);
     setData({ ...sampleCV, id: data.id, templateId: data.templateId, title: data.title });
@@ -78,45 +97,59 @@ const Builder = () => {
 
   const handleAIProfile = async () => {
     setAiBusy(true);
-    setTimeout(() => {
-      const c = data.contact;
-      const fake = `${c.jobTitle || 'Professionnel'} confirmé avec une solide expérience dans son domaine. Reconnu pour ses compétences analytiques, sa rigueur et son sens du résultat. Capable de mener des projets complexes avec efficacité tout en collaborant avec des équipes pluridisciplinaires.`;
-      setData((d) => ({ ...d, profile: fake }));
-      setAiBusy(false);
+    try {
+      const res = await apiAIProfile({ contact: data.contact, experiences: data.experiences, language: data.language });
+      setData((d) => ({ ...d, profile: res.text }));
       toast({ title: 'Profil généré par IA' });
-    }, 1100);
+    } catch (e) {
+      toast({ title: 'Erreur IA', description: e?.response?.data?.detail || 'Réessayez', variant: 'destructive' });
+    } finally { setAiBusy(false); }
   };
 
-  const handleAIExperience = (expId) => {
+  const handleAIExperience = async (expId) => {
+    const exp = data.experiences.find(e => e.id === expId);
+    if (!exp) return;
     setAiBusy(true);
-    setTimeout(() => {
+    try {
+      const res = await apiAIExperience({ jobTitle: exp.jobTitle || 'Poste', company: exp.company, location: exp.location, language: data.language });
       setData((d) => ({
         ...d,
-        experiences: d.experiences.map((e) => e.id === expId ? {
-          ...e,
-          description: `• Pilotage de projets stratégiques avec un impact direct sur la performance de l'équipe.\n• Mise en place de processus optimisés et de tableaux de bord de suivi.\n• Collaboration étroite avec les parties prenantes pour atteindre les objectifs fixés.`
-        } : e)
+        experiences: d.experiences.map((e) => e.id === expId ? { ...e, description: res.text } : e)
       }));
-      setAiBusy(false);
       toast({ title: 'Description générée' });
-    }, 1000);
+    } catch (e) {
+      toast({ title: 'Erreur IA', variant: 'destructive' });
+    } finally { setAiBusy(false); }
   };
 
-  const handleDownload = () => {
-    navigate(`/plan/byCurriculum/${data.id}`);
+  const handleDownload = async () => {
+    setPdfBusy(true);
+    try {
+      // Save first then download
+      await apiUpdateCV(data.id, data);
+      const blob = await apiDownloadPDF(data.id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${(data.title || 'CV').replace(/[^a-z0-9-_ ]/gi, '_')}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      toast({ title: 'PDF téléchargé' });
+    } catch (e) {
+      toast({ title: 'Erreur', description: 'Échec du téléchargement', variant: 'destructive' });
+    } finally { setPdfBusy(false); }
   };
 
-  const handleTemplateChange = (tplId) => {
-    setData((d) => ({ ...d, templateId: tplId }));
-  };
+  const goPlan = () => navigate(`/plan/byCurriculum/${data.id}`);
+
+  const handleTemplateChange = (tplId) => setData((d) => ({ ...d, templateId: tplId }));
 
   return (
     <div className="min-h-screen bg-slate-50">
-      {/* Top bar */}
       <header className="bg-white border-b border-slate-200 sticky top-0 z-30">
         <div className="px-4 lg:px-6 h-16 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <Link to="/" className="flex items-center gap-2 mr-4">
+            <Link to="/dashboard" className="flex items-center gap-2 mr-4">
               <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: '#2680EB' }}>
                 <FileText className="text-white" size={20} />
               </div>
@@ -166,15 +199,14 @@ const Builder = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button onClick={() => { saveCV(data); toast({ title: 'CV enregistré' }); }} variant="outline" className="rounded-full hidden md:inline-flex">
-              <Save size={14} className="mr-1" /> Enregistrer
+            <Button onClick={handleDownload} disabled={pdfBusy} variant="outline" className="rounded-full hidden md:inline-flex">
+              {pdfBusy ? <Loader2 className="animate-spin mr-1" size={14} /> : <Download size={14} className="mr-1" />} PDF
             </Button>
-            <Button onClick={handleDownload} className="rounded-full text-white" style={{ background: '#2680EB' }}>
+            <Button onClick={goPlan} className="rounded-full text-white" style={{ background: '#2680EB' }}>
               <Download size={16} className="mr-2" /> Télécharger CV
             </Button>
           </div>
         </div>
-        {/* Tabs */}
         <div className="px-4 lg:px-6 border-t border-slate-100 overflow-x-auto no-scrollbar">
           <div className="flex items-center gap-1">
             {tabs.map((t) => {
@@ -194,9 +226,7 @@ const Builder = () => {
         </div>
       </header>
 
-      {/* Main grid */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-0">
-        {/* Left: form / tools */}
         <div className="p-4 lg:p-6 space-y-3 max-h-[calc(100vh-128px)] overflow-y-auto">
           {activeTab === 'edit' && (
             <>
@@ -211,19 +241,19 @@ const Builder = () => {
             </>
           )}
 
-          {activeTab === 'design' && (
-            <DesignPanel templateId={data.templateId} onChange={handleTemplateChange} />
-          )}
+          {activeTab === 'design' && <DesignPanel templateId={data.templateId} onChange={handleTemplateChange} />}
           {activeTab === 'ats' && <ATSPanel data={data} />}
           {activeTab === 'fix' && <FixPanel data={data} setData={setData} />}
           {activeTab === 'translate' && <TranslatePanel data={data} setData={setData} />}
-          {activeTab === 'jobmatch' && <JobMatchPanel />}
+          {activeTab === 'jobmatch' && <JobMatchPanel data={data} />}
         </div>
 
-        {/* Right: CV preview */}
         <div className="relative bg-slate-100 min-h-[calc(100vh-128px)] p-4 lg:p-8">
-          <div className="absolute top-3 right-4 text-xs text-blue-600 font-medium z-10 inline-flex items-center gap-1">
-            <span className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" /> Enregistrement automatique
+          <div className="absolute top-3 right-4 text-xs font-medium z-10 inline-flex items-center gap-1.5">
+            <span className={`w-2 h-2 rounded-full ${savingState === 'saving' ? 'bg-amber-500 animate-pulse' : 'bg-emerald-500'}`} />
+            <span className={savingState === 'saving' ? 'text-amber-600' : 'text-emerald-600'}>
+              {savingState === 'saving' ? 'Enregistrement...' : 'Enregistré'}
+            </span>
           </div>
           <div className="max-w-[640px] mx-auto cv-shadow cv-paper rounded-md">
             <CVPreview data={data} template={template} />
@@ -231,7 +261,6 @@ const Builder = () => {
         </div>
       </div>
 
-      {/* Onboarding Modal */}
       <Dialog open={showOnboard} onOpenChange={setShowOnboard}>
         <DialogContent className="sm:max-w-[500px] rounded-2xl">
           <h3 className="font-display text-2xl text-slate-900 text-center mb-6">Comment créer ton CV ?</h3>
@@ -283,7 +312,22 @@ const DesignPanel = ({ templateId, onChange }) => (
 );
 
 const ATSPanel = ({ data }) => {
-  const [score] = React.useState(82);
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const { toast } = useToast();
+
+  const run = async () => {
+    setBusy(true);
+    try {
+      const r = await apiAIATS(data);
+      setResult(r);
+    } catch (e) {
+      toast({ title: 'Erreur ATS', variant: 'destructive' });
+    } finally { setBusy(false); }
+  };
+
+  const score = result?.score ?? 0;
+
   return (
     <div className="space-y-4">
       <div className="rounded-2xl p-6 bg-white border border-slate-200">
@@ -293,64 +337,180 @@ const ATSPanel = ({ data }) => {
               <path d="M18 2.0845 a 15.9155 15.9155 0 1 0 0 31.831 a 15.9155 15.9155 0 1 0 0 -31.831" fill="none" stroke="#E5E7EB" strokeWidth="3" />
               <path d="M18 2.0845 a 15.9155 15.9155 0 1 0 0 31.831 a 15.9155 15.9155 0 1 0 0 -31.831" fill="none" stroke="#2680EB" strokeWidth="3" strokeDasharray={`${score}, 100`} />
             </svg>
-            <div className="absolute inset-0 flex items-center justify-center font-bold text-slate-900">{score}</div>
+            <div className="absolute inset-0 flex items-center justify-center font-bold text-slate-900">{result ? score : '?'}</div>
           </div>
           <div>
             <h3 className="font-semibold text-slate-900">Score ATS</h3>
-            <p className="text-sm text-slate-600">Votre CV est <span className="font-semibold text-blue-600">compatible</span> avec les filtres ATS</p>
+            <p className="text-sm text-slate-600">{result ? (score >= 70 ? 'Compatible' : 'À améliorer') : 'Lancez l\'analyse pour obtenir votre score'}</p>
+            <Button onClick={run} disabled={busy} size="sm" className="mt-3 rounded-full text-white" style={{ background: '#2680EB' }}>
+              {busy ? <Loader2 className="animate-spin mr-1" size={12} /> : <Sparkles size={12} className="mr-1" />} Analyser
+            </Button>
           </div>
         </div>
       </div>
-      <div className="rounded-2xl p-5 bg-white border border-slate-200">
-        <h4 className="font-semibold text-slate-900 mb-3">Recommandations</h4>
-        <ul className="space-y-2 text-sm text-slate-700">
-          <li className="flex gap-2"><Lightbulb size={16} className="shrink-0 mt-0.5 text-amber-500" /> Ajoutez plus de mots-clés spécifiques au métier visé.</li>
-          <li className="flex gap-2"><Lightbulb size={16} className="shrink-0 mt-0.5 text-amber-500" /> Utilisez des verbes d'action en début de phrase.</li>
-          <li className="flex gap-2"><Lightbulb size={16} className="shrink-0 mt-0.5 text-amber-500" /> Quantifiez vos résultats avec des chiffres.</li>
-        </ul>
+      {result?.recommendations?.length > 0 && (
+        <div className="rounded-2xl p-5 bg-white border border-slate-200">
+          <h4 className="font-semibold text-slate-900 mb-3">Recommandations</h4>
+          <ul className="space-y-2 text-sm text-slate-700">
+            {result.recommendations.map((r, i) => (
+              <li key={i} className="flex gap-2"><Lightbulb size={16} className="shrink-0 mt-0.5 text-amber-500" /> {r}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+      {result?.strengths?.length > 0 && (
+        <div className="rounded-2xl p-5 bg-emerald-50 border border-emerald-200">
+          <h4 className="font-semibold text-emerald-900 mb-3">Points forts</h4>
+          <ul className="space-y-1 text-sm text-emerald-800">
+            {result.strengths.map((s, i) => <li key={i}>✓ {s}</li>)}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+};
+
+const FixPanel = ({ data, setData }) => {
+  const [busy, setBusy] = useState(false);
+  const { toast } = useToast();
+
+  const correctAll = async () => {
+    setBusy(true);
+    try {
+      const next = { ...data };
+      if (data.profile) {
+        const r = await apiAICorrect({ text: data.profile, language: data.language });
+        next.profile = r.text;
+      }
+      next.experiences = [];
+      for (const e of data.experiences) {
+        if (e.description) {
+          const r = await apiAICorrect({ text: e.description, language: data.language });
+          next.experiences.push({ ...e, description: r.text });
+        } else {
+          next.experiences.push(e);
+        }
+      }
+      setData(next);
+      toast({ title: 'Texte corrigé', description: 'Le contenu de votre CV a été corrigé par l\'IA.' });
+    } catch (e) {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="rounded-2xl p-6 bg-white border border-slate-200">
+      <div className="flex items-center gap-3 mb-3">
+        <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center"><Wand2 size={20} style={{ color: '#2680EB' }} /></div>
+        <h3 className="font-semibold text-slate-900">Correction automatique</h3>
+      </div>
+      <p className="text-sm text-slate-600">Notre IA détecte et corrige automatiquement les fautes d'orthographe et de grammaire dans votre CV.</p>
+      <Button onClick={correctAll} disabled={busy} className="mt-4 rounded-full text-white" style={{ background: '#2680EB' }}>
+        {busy ? <Loader2 className="animate-spin mr-2" size={14} /> : <Sparkles size={14} className="mr-2" />} Lancer la correction
+      </Button>
+    </div>
+  );
+};
+
+const TranslatePanel = ({ data, setData }) => {
+  const [busy, setBusy] = useState(false);
+  const { toast } = useToast();
+
+  const translate = async (lang) => {
+    setBusy(true);
+    try {
+      const r = await apiAITranslate(data, lang);
+      if (r?.cv) {
+        setData({ ...r.cv, id: data.id, ownerId: data.ownerId });
+        toast({ title: 'CV traduit', description: `Traduit vers ${lang}` });
+      }
+    } catch (e) {
+      toast({ title: 'Erreur traduction', variant: 'destructive' });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="rounded-2xl p-6 bg-white border border-slate-200">
+      <div className="flex items-center gap-3 mb-3">
+        <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center"><Languages size={20} style={{ color: '#2680EB' }} /></div>
+        <h3 className="font-semibold text-slate-900">Traduire le CV</h3>
+      </div>
+      <p className="text-sm text-slate-600 mb-4">Traduisez votre CV en quelques secondes pour postuler à l'étranger.</p>
+      <div className="grid grid-cols-2 gap-3">
+        {['English', 'Español', 'Deutsch', 'Italiano'].map((l) => (
+          <Button key={l} variant="outline" disabled={busy} className="rounded-full justify-start" onClick={() => translate(l)}>
+            {busy ? <Loader2 className="animate-spin mr-2" size={14} /> : null} {l}
+          </Button>
+        ))}
       </div>
     </div>
   );
 };
 
-const FixPanel = () => (
-  <div className="rounded-2xl p-6 bg-white border border-slate-200">
-    <div className="flex items-center gap-3 mb-3">
-      <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center"><Wand2 size={20} style={{ color: '#2680EB' }} /></div>
-      <h3 className="font-semibold text-slate-900">Correction automatique</h3>
-    </div>
-    <p className="text-sm text-slate-600">Notre IA détecte et corrige automatiquement les fautes d'orthographe et de grammaire dans votre CV.</p>
-    <Button className="mt-4 rounded-full text-white" style={{ background: '#2680EB' }}><Sparkles size={14} className="mr-2" /> Lancer la correction</Button>
-  </div>
-);
+const JobMatchPanel = ({ data }) => {
+  const [job, setJob] = useState('');
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const { toast } = useToast();
 
-const TranslatePanel = ({ data, setData }) => (
-  <div className="rounded-2xl p-6 bg-white border border-slate-200">
-    <div className="flex items-center gap-3 mb-3">
-      <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center"><Languages size={20} style={{ color: '#2680EB' }} /></div>
-      <h3 className="font-semibold text-slate-900">Traduire le CV</h3>
-    </div>
-    <p className="text-sm text-slate-600 mb-4">Traduisez votre CV en quelques secondes pour postuler à l'étranger.</p>
-    <div className="grid grid-cols-2 gap-3">
-      {[{ code: 'en', label: 'English' }, { code: 'es', label: 'Español' }, { code: 'de', label: 'Deutsch' }, { code: 'it', label: 'Italiano' }].map((l) => (
-        <Button key={l.code} variant="outline" className="rounded-full justify-start" onClick={() => setData({ ...data, language: l.label })}>
-          {l.label}
+  const analyze = async () => {
+    if (!job.trim()) { toast({ title: 'Collez une offre', variant: 'destructive' }); return; }
+    setBusy(true);
+    try {
+      const r = await apiAIJobMatch(data, job);
+      setResult(r);
+    } catch (e) {
+      toast({ title: 'Erreur', variant: 'destructive' });
+    } finally { setBusy(false); }
+  };
+
+  return (
+    <div className="space-y-4">
+      <div className="rounded-2xl p-6 bg-white border border-slate-200">
+        <div className="flex items-center gap-3 mb-3">
+          <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center"><Briefcase size={20} style={{ color: '#2680EB' }} /></div>
+          <h3 className="font-semibold text-slate-900">Job Match</h3>
+        </div>
+        <p className="text-sm text-slate-600">Collez une offre d'emploi pour obtenir un score de compatibilité et des conseils.</p>
+        <textarea value={job} onChange={(e) => setJob(e.target.value)} placeholder="Collez ici la description du poste..." rows={6} className="mt-4 w-full p-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500" />
+        <Button onClick={analyze} disabled={busy} className="mt-3 rounded-full text-white" style={{ background: '#2680EB' }}>
+          {busy ? <Loader2 className="animate-spin mr-2" size={14} /> : <Sparkles size={14} className="mr-2" />} Analyser l'offre
         </Button>
-      ))}
+      </div>
+      {result && (
+        <>
+          <div className="rounded-2xl p-5 bg-white border border-slate-200">
+            <p className="text-sm text-slate-500">Score de compatibilité</p>
+            <div className="flex items-baseline gap-2 mt-1">
+              <span className="text-4xl font-bold" style={{ color: '#2680EB' }}>{result.score}</span>
+              <span className="text-slate-500">/ 100</span>
+            </div>
+            <div className="h-2 bg-slate-100 rounded-full mt-3 overflow-hidden">
+              <div className="h-full rounded-full" style={{ width: `${result.score}%`, background: '#2680EB' }} />
+            </div>
+          </div>
+          {result.matchedSkills?.length > 0 && (
+            <div className="rounded-2xl p-5 bg-emerald-50 border border-emerald-200">
+              <h4 className="font-semibold text-emerald-900 mb-2">Compétences correspondantes</h4>
+              <div className="flex flex-wrap gap-2">{result.matchedSkills.map((s, i) => <span key={i} className="px-2.5 py-1 rounded-full bg-white text-emerald-700 text-xs font-medium border border-emerald-200">{s}</span>)}</div>
+            </div>
+          )}
+          {result.missingKeywords?.length > 0 && (
+            <div className="rounded-2xl p-5 bg-amber-50 border border-amber-200">
+              <h4 className="font-semibold text-amber-900 mb-2">Mots-clés manquants</h4>
+              <div className="flex flex-wrap gap-2">{result.missingKeywords.map((s, i) => <span key={i} className="px-2.5 py-1 rounded-full bg-white text-amber-700 text-xs font-medium border border-amber-200">{s}</span>)}</div>
+            </div>
+          )}
+          {result.advice?.length > 0 && (
+            <div className="rounded-2xl p-5 bg-white border border-slate-200">
+              <h4 className="font-semibold text-slate-900 mb-2">Conseils</h4>
+              <ul className="space-y-1 text-sm text-slate-700">{result.advice.map((a, i) => <li key={i} className="flex gap-2"><Lightbulb size={14} className="shrink-0 mt-0.5 text-amber-500" /> {a}</li>)}</ul>
+            </div>
+          )}
+        </>
+      )}
     </div>
-  </div>
-);
-
-const JobMatchPanel = () => (
-  <div className="rounded-2xl p-6 bg-white border border-slate-200">
-    <div className="flex items-center gap-3 mb-3">
-      <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center"><Briefcase size={20} style={{ color: '#2680EB' }} /></div>
-      <h3 className="font-semibold text-slate-900">Job Match</h3>
-    </div>
-    <p className="text-sm text-slate-600">Collez une offre d'emploi et obtenez un score de compatibilité + des conseils pour adapter votre CV.</p>
-    <textarea placeholder="Collez ici la description du poste..." rows={6} className="mt-4 w-full p-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:border-blue-500" />
-    <Button className="mt-3 rounded-full text-white" style={{ background: '#2680EB' }}><Sparkles size={14} className="mr-2" /> Analyser l'offre</Button>
-  </div>
-);
+  );
+};
 
 export default Builder;

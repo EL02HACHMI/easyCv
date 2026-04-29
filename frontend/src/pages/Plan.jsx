@@ -1,20 +1,38 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
-import { Check, ChevronLeft, Sparkles, Shield, Zap, FileText } from 'lucide-react';
+import { Check, ChevronLeft, Sparkles, Shield, Zap, FileText, Download, Loader2 } from 'lucide-react';
 import { Button } from '../components/ui/button';
 import { plans } from '../data/mock';
 import { useToast } from '../hooks/use-toast';
+import { apiDownloadPDF } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 
 const Plan = () => {
   const navigate = useNavigate();
   const { id } = useParams();
+  const { isAuthenticated } = useAuth();
   const { toast } = useToast();
+  const [busy, setBusy] = useState(false);
 
-  const handleSelect = (plan) => {
-    toast({
-      title: 'Plan sélectionné — ' + plan.name,
-      description: "Le paiement sera disponible prochainement (mock)."
-    });
+  const handleSelect = async (plan) => {
+    if (!isAuthenticated) {
+      navigate('/auth/login');
+      return;
+    }
+    // Mock payment - directly download PDF
+    setBusy(true);
+    try {
+      const blob = await apiDownloadPDF(id);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `easyCV-${id}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove();
+      URL.revokeObjectURL(url);
+      toast({ title: 'PDF téléchargé', description: `Plan ${plan.name} sélectionné — paiement simulé.` });
+    } catch (e) {
+      toast({ title: 'Erreur', description: 'Impossible de télécharger le PDF', variant: 'destructive' });
+    } finally { setBusy(false); }
   };
 
   return (
@@ -51,16 +69,12 @@ const Plan = () => {
           {plans.map((plan) => (
             <div
               key={plan.id}
-              className={`relative rounded-3xl p-7 bg-white border ${
-                plan.highlight ? 'border-transparent shadow-2xl' : 'border-slate-200'
-              }`}
+              className={`relative rounded-3xl p-7 bg-white border ${plan.highlight ? 'border-transparent shadow-2xl' : 'border-slate-200'}`}
               style={plan.highlight ? { boxShadow: '0 20px 60px rgba(38,128,235,0.18)', borderColor: '#2680EB' } : {}}
             >
               {plan.badge && (
-                <div
-                  className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full text-xs font-semibold text-white"
-                  style={{ background: plan.highlight ? '#2680EB' : '#0F172A' }}
-                >
+                <div className="absolute -top-3 left-1/2 -translate-x-1/2 px-4 py-1.5 rounded-full text-xs font-semibold text-white"
+                  style={{ background: plan.highlight ? '#2680EB' : '#0F172A' }}>
                   {plan.badge}
                 </div>
               )}
@@ -73,10 +87,11 @@ const Plan = () => {
 
               <Button
                 onClick={() => handleSelect(plan)}
+                disabled={busy}
                 className={`mt-6 w-full h-12 rounded-full font-semibold ${plan.highlight ? 'text-white' : 'bg-slate-900 text-white hover:bg-slate-800'}`}
                 style={plan.highlight ? { background: '#2680EB' } : {}}
               >
-                {plan.cta}
+                {busy ? <Loader2 className="animate-spin" size={16} /> : plan.cta}
               </Button>
 
               <ul className="mt-6 space-y-3">
@@ -89,6 +104,13 @@ const Plan = () => {
               </ul>
             </div>
           ))}
+        </div>
+
+        <div className="mt-10 rounded-2xl p-6 bg-blue-50 border border-blue-200 text-center">
+          <p className="text-sm text-blue-900 mb-3">⚡ <strong>Démo</strong> — Le paiement est simulé. Cliquez sur un plan pour télécharger votre CV en PDF immédiatement.</p>
+          <Button onClick={() => handleSelect({ name: 'Démo' })} disabled={busy} className="rounded-full text-white" style={{ background: '#2680EB' }}>
+            {busy ? <Loader2 className="animate-spin mr-2" size={14} /> : <Download size={14} className="mr-2" />} Télécharger le PDF maintenant
+          </Button>
         </div>
 
         <div className="mt-12 grid grid-cols-1 md:grid-cols-3 gap-4">

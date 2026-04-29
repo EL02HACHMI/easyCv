@@ -1,23 +1,32 @@
 import React from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { Sparkles, CheckCircle2, SpellCheck, Languages, Star, ArrowRight, Zap, Shield, FileCheck } from 'lucide-react';
+import { Sparkles, CheckCircle2, SpellCheck, Languages, Star, ArrowRight } from 'lucide-react';
 import Header from '../components/Header';
 import Footer from '../components/Footer';
 import TemplateCard from '../components/TemplateCard';
 import { Button } from '../components/ui/button';
 import { templates, testimonials, partnerLogos } from '../data/mock';
-import { generateCVId, saveCV } from '../lib/cvStorage';
+import { apiCreateCV } from '../lib/api';
+import { useAuth } from '../context/AuthContext';
 import { defaultCV } from '../data/mock';
-
-const featureIcons = { Sparkles, CheckCircle2, SpellCheck, Languages };
 
 const Home = () => {
   const navigate = useNavigate();
+  const { isAuthenticated } = useAuth();
 
-  const handleUseTemplate = (template) => {
-    const id = generateCVId();
-    saveCV({ ...defaultCV, id, templateId: template.id, title: `CV ${template.name}` });
-    navigate(`/builder/${id}`);
+  const handleUseTemplate = async (template) => {
+    if (!isAuthenticated) {
+      sessionStorage.setItem('pendingTemplate', template.id);
+      navigate('/auth/register');
+      return;
+    }
+    try {
+      const id = `builder_${Date.now()}`;
+      const cv = await apiCreateCV({ ...defaultCV, id, templateId: template.id, title: `CV ${template.name}` });
+      navigate(`/builder/${cv.id}`);
+    } catch (_) {
+      navigate('/templates');
+    }
   };
 
   return (
