@@ -9,10 +9,11 @@ import {
 } from '../components/BuilderSections';
 import CVPreview from '../components/CVPreview';
 import { templates, sampleCV, defaultCV } from '../data/mock';
-import { apiGetCV, apiUpdateCV, apiCreateCV, apiAIProfile, apiAIExperience, apiAIATS, apiAICorrect, apiAITranslate, apiAIJobMatch, apiDownloadPDF } from '../lib/api';
+import { apiGetCV, apiUpdateCV, apiCreateCV, apiAIProfile, apiAIExperience, apiAIATS, apiAICorrect, apiAITranslate, apiAIJobMatch, apiDownloadPDF, apiImportPDF } from '../lib/api';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../hooks/use-toast';
 import { getErrorMessage } from '../lib/errors';
+import AIAssistant from '../components/AIAssistant';
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger
 } from '../components/ui/dropdown-menu';
@@ -41,6 +42,7 @@ const Builder = () => {
   const [pdfBusy, setPdfBusy] = useState(false);
   const [savingState, setSavingState] = useState('saved'); // 'saved' | 'saving'
   const isFirstLoad = useRef(true);
+  const fileInputRef = useRef(null);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) { navigate('/auth/login'); return; }
@@ -93,7 +95,32 @@ const Builder = () => {
   };
   const startFromUpload = () => {
     setShowOnboard(false);
-    toast({ title: 'Bientôt disponible', description: "L'import de CV PDF arrive prochainement." });
+    fileInputRef.current?.click();
+  };
+
+  const handlePdfImport = async (e) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    e.target.value = '';
+    setAiBusy(true);
+    toast({ title: 'Analyse du CV en cours...', description: "L'IA extrait vos informations, patientez ~10 secondes." });
+    try {
+      const parsed = await apiImportPDF(file, data.language);
+      setData((d) => ({
+        ...d,
+        contact: { ...d.contact, ...parsed.contact },
+        profile: parsed.profile || d.profile,
+        experiences: parsed.experiences?.length ? parsed.experiences : d.experiences,
+        educations: parsed.educations?.length ? parsed.educations : d.educations,
+        skills: parsed.skills?.length ? parsed.skills : d.skills,
+        languages: parsed.languages?.length ? parsed.languages : d.languages,
+        hobbies: parsed.hobbies?.length ? parsed.hobbies : d.hobbies,
+        socials: parsed.socials?.length ? parsed.socials : d.socials,
+      }));
+      toast({ title: 'CV importé !', description: 'Vérifiez et complétez les informations extraites.' });
+    } catch (err) {
+      toast({ title: 'Échec import', description: getErrorMessage(err, "Impossible de lire ce PDF"), variant: 'destructive' });
+    } finally { setAiBusy(false); }
   };
 
   const handleAIProfile = async () => {
@@ -123,10 +150,9 @@ const Builder = () => {
     } finally { setAiBusy(false); }
   };
 
-  const handleDownload = async () => {
+  const handleDirectDownload = async () => {
     setPdfBusy(true);
     try {
-      // Save first then download
       await apiUpdateCV(data.id, data);
       const blob = await apiDownloadPDF(data.id);
       const url = URL.createObjectURL(blob);
@@ -137,7 +163,7 @@ const Builder = () => {
       URL.revokeObjectURL(url);
       toast({ title: 'PDF téléchargé' });
     } catch (e) {
-      toast({ title: 'Erreur', description: 'Échec du téléchargement', variant: 'destructive' });
+      toast({ title: 'Erreur', description: getErrorMessage(e, 'Échec du téléchargement'), variant: 'destructive' });
     } finally { setPdfBusy(false); }
   };
 
@@ -200,11 +226,9 @@ const Builder = () => {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <Button onClick={handleDownload} disabled={pdfBusy} variant="outline" className="rounded-full hidden md:inline-flex">
-              {pdfBusy ? <Loader2 className="animate-spin mr-1" size={14} /> : <Download size={14} className="mr-1" />} PDF
-            </Button>
-            <Button onClick={goPlan} className="rounded-full text-white" style={{ background: '#2680EB' }}>
-              <Download size={16} className="mr-2" /> Télécharger CV
+            <Button onClick={handleDirectDownload} disabled={pdfBusy} className="rounded-full text-white" style={{ background: '#2680EB' }}>
+              {pdfBusy ? <Loader2 className="animate-spin mr-2" size={16} /> : <Download size={16} className="mr-2" />}
+              Télécharger CV
             </Button>
           </div>
         </div>
@@ -277,7 +301,7 @@ const Builder = () => {
               <div className="w-10 h-10 rounded-lg bg-blue-50 flex items-center justify-center"><Upload size={18} style={{ color: '#2680EB' }} /></div>
               <div>
                 <p className="font-semibold text-slate-900">Avec un ancien CV</p>
-                <p className="text-sm text-slate-500">Importe ton fichier PDF pour le mettre à jour.</p>
+                <p className="text-sm text-slate-500">Importe ton fichier PDF, l'IA extraira tes informations.</p>
               </div>
             </button>
             <button onClick={startFromAI} className="w-full text-left flex items-center gap-3 p-4 border border-slate-200 rounded-xl hover:border-blue-500 transition">
@@ -290,6 +314,10 @@ const Builder = () => {
           </div>
         </DialogContent>
       </Dialog>
+
+      <input ref={fileInputRef} type="file" accept="application/pdf,.pdf" className="hidden" onChange={handlePdfImport} />
+
+      <AIAssistant cv={data} />
     </div>
   );
 };

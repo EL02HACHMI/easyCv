@@ -1,4 +1,4 @@
-from fastapi import FastAPI, APIRouter, Depends, HTTPException, status, Response
+from fastapi import FastAPI, APIRouter, Depends, HTTPException, status, Response, UploadFile, File, Form
 from fastapi.responses import StreamingResponse
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
@@ -7,10 +7,12 @@ import os
 import logging
 from pathlib import Path
 from datetime import datetime
-from typing import List
+from typing import List, Optional, Dict, Any
 import uuid
 import httpx
 import io
+
+from pydantic import BaseModel
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
@@ -233,6 +235,42 @@ async def ai_translate(req: AITranslateReq, user_id: str = Depends(get_current_u
 @api_router.post('/ai/jobmatch')
 async def ai_jobmatch(req: AIJobMatchReq, user_id: str = Depends(get_current_user_id)):
     return await jobmatch(req.cv.dict(), req.jobDescription)
+
+
+# ----------- AI Assistant chat -----------
+class AssistantReq(BaseModel):
+    session_id: str
+    message: str
+    cv_context: Optional[Dict[str, Any]] = None
+
+
+@api_router.post('/ai/assistant')
+async def ai_assistant(req: AssistantReq, user_id: str = Depends(get_current_user_id)):
+    text = await assistant_reply(req.session_id, req.message, req.cv_context)
+    return {'text': text}
+
+
+# ----------- PDF import -----------
+@api_router.post('/cvs/import-pdf')
+async def cvs_import_pdf(
+    file: UploadFile = File(...),
+    language: str = Form('Français'),
+    user_id: str = Depends(get_current_user_id)
+):
+    if file.content_type not in ('application/pdf', 'application/octet-stream') and not (file.filename or '').lower().endswith('.pdf'):
+        raise HTTPException(status_code=400, detail='Veuillez fournir un fichier PDF')
+    contents = await file.read()
+    if len(contents) < 100:
+        raise HTTPException(status_code=400, detail='PDF vide ou invalide')
+    if len(contents) > 10 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail='PDF trop volumineux (max 10 Mo)')
+    try:
+        structured = await import_cv_from_pdf(contents, language)
+    except ValueError as ve:
+        raise HTTPException(status_code=400, detail=str(ve))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f'Erreur de parsing: {e}')
+    return structured
 
 
 # ----------- Mount -----------

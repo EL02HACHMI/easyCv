@@ -126,6 +126,81 @@ export const templates = [
     accent: '#F5B700',
     layout: 'sidebar-right',
     isPremium: true
+  },
+  {
+    id: 'canadien',
+    name: 'Canadien',
+    image: 'https://images.unsplash.com/photo-1586281380349-632531db7ed4?w=400&h=560&fit=crop',
+    primary: '#C8102E',
+    accent: '#1F1F1F',
+    layout: 'classic',
+    isPremium: false,
+    region: 'Canada',
+    description: 'Format CV canadien sans photo, max 2 pages'
+  },
+  {
+    id: 'americain',
+    name: 'Américain',
+    image: 'https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=400&h=560&fit=crop',
+    primary: '#1F2937',
+    accent: '#3B82F6',
+    layout: 'classic',
+    isPremium: false,
+    region: 'USA',
+    description: 'Format CV américain (resume) sans photo'
+  },
+  {
+    id: 'britannique',
+    name: 'Britannique',
+    image: 'https://images.unsplash.com/photo-1450101499163-c8848c66ca85?w=400&h=560&fit=crop',
+    primary: '#1F3A52',
+    accent: '#9CA3AF',
+    layout: 'classic',
+    isPremium: true,
+    region: 'UK',
+    description: 'Format CV britannique formel'
+  },
+  {
+    id: 'allemand',
+    name: 'Allemand',
+    image: 'https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=400&h=560&fit=crop',
+    primary: '#0F172A',
+    accent: '#FACC15',
+    layout: 'sidebar-left',
+    isPremium: true,
+    region: 'Allemagne',
+    description: 'Lebenslauf allemand structuré'
+  },
+  {
+    id: 'suisse',
+    name: 'Suisse',
+    image: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=400&h=560&fit=crop',
+    primary: '#DC2626',
+    accent: '#1F1F1F',
+    layout: 'classic',
+    isPremium: true,
+    region: 'Suisse',
+    description: 'Format CV suisse avec photo et précision'
+  },
+  {
+    id: 'tech',
+    name: 'Tech',
+    image: 'https://images.unsplash.com/photo-1517694712202-14dd9538aa97?w=400&h=560&fit=crop',
+    primary: '#6366F1',
+    accent: '#10B981',
+    layout: 'sidebar-left',
+    isPremium: true,
+    description: 'Idéal pour développeurs et profils tech'
+  },
+  {
+    id: 'executive',
+    name: 'Executive',
+    image: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&h=560&fit=crop',
+    primary: '#1E293B',
+    accent: '#B45309',
+    layout: 'header-band',
+    isPremium: true,
+    description: 'Pour cadres dirigeants et postes seniors'
   }
 ];
 

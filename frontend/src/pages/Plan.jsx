@@ -19,7 +19,7 @@ const Plan = () => {
       navigate('/auth/login');
       return;
     }
-    // Mock payment - directly download PDF
+    // Payment disabled - direct PDF download
     setBusy(true);
     try {
       const blob = await apiDownloadPDF(id);
@@ -29,7 +29,7 @@ const Plan = () => {
       a.download = `easyCV-${id}.pdf`;
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
-      toast({ title: 'PDF téléchargé', description: `Plan ${plan.name} sélectionné — paiement simulé.` });
+      toast({ title: 'PDF téléchargé', description: 'Le paiement est désactivé pendant la phase de démo.' });
     } catch (e) {
       toast({ title: 'Erreur', description: 'Impossible de télécharger le PDF', variant: 'destructive' });
     } finally { setBusy(false); }
@@ -106,9 +106,9 @@ const Plan = () => {
           ))}
         </div>
 
-        <div className="mt-10 rounded-2xl p-6 bg-blue-50 border border-blue-200 text-center">
-          <p className="text-sm text-blue-900 mb-3">⚡ <strong>Démo</strong> — Le paiement est simulé. Cliquez sur un plan pour télécharger votre CV en PDF immédiatement.</p>
-          <Button onClick={() => handleSelect({ name: 'Démo' })} disabled={busy} className="rounded-full text-white" style={{ background: '#2680EB' }}>
+        <div className="mt-10 rounded-2xl p-6 bg-emerald-50 border border-emerald-200 text-center">
+          <p className="text-sm text-emerald-900 mb-3">✓ <strong>Paiement désactivé</strong> — Téléchargez votre CV en PDF gratuitement pendant la phase de démo.</p>
+          <Button onClick={() => handleSelect({ name: 'Démo' })} disabled={busy} className="rounded-full text-white" style={{ background: '#10B981' }}>
             {busy ? <Loader2 className="animate-spin mr-2" size={14} /> : <Download size={14} className="mr-2" />} Télécharger le PDF maintenant
           </Button>
         </div>

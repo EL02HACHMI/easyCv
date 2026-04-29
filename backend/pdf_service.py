@@ -23,6 +23,13 @@ TEMPLATES_COLORS = {
     'minimaliste': '#1F1F1F',
     'intemporel': '#3F3F3F',
     'innovant': '#1F4E5F',
+    'canadien': '#C8102E',
+    'americain': '#1F2937',
+    'britannique': '#1F3A52',
+    'allemand': '#0F172A',
+    'suisse': '#DC2626',
+    'tech': '#6366F1',
+    'executive': '#1E293B',
 }
 
 

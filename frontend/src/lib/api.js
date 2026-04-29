@@ -52,5 +52,15 @@ export const apiAICorrect = (data) => api.post('/ai/correct', data).then(r => r.
 export const apiAIATS = (cv) => api.post('/ai/ats', { cv }).then(r => r.data);
 export const apiAITranslate = (cv, targetLanguage) => api.post('/ai/translate', { cv, targetLanguage }).then(r => r.data);
 export const apiAIJobMatch = (cv, jobDescription) => api.post('/ai/jobmatch', { cv, jobDescription }).then(r => r.data);
+export const apiAIAssistant = (session_id, message, cv_context) => api.post('/ai/assistant', { session_id, message, cv_context }).then(r => r.data);
+
+// PDF import
+export const apiImportPDF = async (file, language = 'Français') => {
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('language', language);
+  const res = await api.post('/cvs/import-pdf', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+  return res.data;
+};
 
 export default api;
